@@ -1,0 +1,127 @@
+# =========================
+
+# General
+
+# =========================
+
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+*.swp
+
+# =========================
+
+# Environment Variables
+
+# =========================
+
+.env
+.env.*
+!.env.example
+
+# =========================
+
+# Python (Backend)
+
+# =========================
+
+**pycache**/
+*.py[cod]
+*.pyo
+*.pyd
+*.sqlite3
+
+# Virtual environments
+
+venv/
+env/
+ENV/
+
+# Python build files
+
+build/
+dist/
+*.egg-info/
+
+# Alembic
+
+migrations/versions/*.pyc
+
+# =========================
+
+# FastAPI / Backend specific
+
+# =========================
+
+*.db
+*.sqlite3
+celerybeat-schedule
+celerybeat.pid
+
+# =========================
+
+# Node.js / Frontend (Vite + React)
+
+# =========================
+
+node_modules/
+dist/
+build/
+
+# Vite cache
+
+.vite/
+
+# Logs
+
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# =========================
+
+# IDEs & Editors
+
+# =========================
+
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+
+# =========================
+
+# OS Files
+
+# =========================
+
+*.lock
+
+# =========================
+
+# Coverage / Testing
+
+# =========================
+
+coverage/
+htmlcov/
+.pytest_cache/
+
+# =========================
+
+# Misc
+
+# =========================
+
+*.csv
+*.xlsx
+*.xls
+
+# Ignore uploaded media (optional - if storing locally)
+
+uploads/
+media/

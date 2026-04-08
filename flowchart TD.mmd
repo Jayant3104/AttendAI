@@ -1,0 +1,108 @@
+flowchart TD
+
+%% ================= FRONTEND =================
+A[React UI Layer] --> A1[Auth Pages]
+A --> A2[Faculty Dashboard]
+A --> A3[Student Dashboard]
+A --> A4[Take Attendance Component]
+A --> A5[WebSocket Hook]
+A --> A6[Redux Store]
+
+A4 -->|Upload Image| B[Axios API Call]
+
+%% ================= API LAYER =================
+B --> C[FastAPI Router attendance]
+
+C --> C1[Dependency get_current_user]
+C --> C2[Dependency get_db]
+C --> C3[Pydantic Validation]
+
+C --> D[Business Logic]
+
+%% ================= STORAGE =================
+D --> D1[Storage Service]
+D1 --> Cloudinary[Cloudinary CDN]
+
+%% ================= DATABASE =================
+D --> D2[Create Attendance Session]
+D2 --> DB1[PostgreSQL attendance_sessions]
+
+%% ================= CELERY =================
+D --> D3[Dispatch Celery Task]
+D3 --> E[Celery Queue]
+
+%% ================= REDIS =================
+E --> F[Redis Broker]
+
+%% ================= WORKER =================
+F --> G[Celery Worker]
+
+G --> G1[Load Image]
+G --> G2[Update Status Processing]
+G2 --> DB1
+
+%% ================= FACE PIPELINE =================
+G --> H[Face Recognition Service]
+
+H --> H1[OpenCV Processing]
+H1 --> H2[Decode Image]
+H1 --> H3[Blur Check]
+
+H --> H4[DeepFace Represent]
+
+%% ================= DETECTION =================
+H4 --> I[RetinaFace Detection]
+I --> I1[Bounding Boxes]
+I --> I2[Facial Landmarks]
+
+%% ================= ALIGNMENT =================
+I --> J[Face Alignment]
+
+%% ================= PREPROCESS =================
+J --> K[Preprocessing]
+K --> K1[Resize 112x112]
+K --> K2[Normalize]
+
+%% ================= EMBEDDING =================
+K --> L[ArcFace Model]
+L --> L1[512D Embedding]
+
+%% ================= DATABASE FETCH =================
+G --> M[Load Students]
+M --> DB2[PostgreSQL students]
+
+M --> M1[Redis Cache Check]
+M1 --> M2[Cached Embeddings]
+M1 --> M3[DB Fetch and Cache]
+
+%% ================= MATCHING =================
+L1 --> N[Cosine Similarity]
+M --> N
+
+N --> N1[Compare All Students]
+N1 --> N2[Find Best Match]
+N2 --> N3[Check Threshold 0.6]
+
+%% ================= RECORD =================
+N3 --> O[Create Attendance Record]
+O --> DB3[PostgreSQL attendance_records]
+
+%% ================= SESSION UPDATE =================
+G --> P[Update Session Counts]
+P --> DB1
+
+%% ================= PUB SUB =================
+G --> Q[Publish Result]
+Q --> F
+
+%% ================= WEBSOCKET =================
+F --> R[WebSocket Handler]
+R --> S[Send to Client]
+
+%% ================= FRONTEND UPDATE =================
+S --> A5
+A5 --> A6
+A6 --> A2
+
+%% ================= FINAL =================
+A2 --> T[Display Present Absent]

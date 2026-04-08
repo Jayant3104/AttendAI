@@ -1,0 +1,96 @@
+version: "3.9"
+
+# Production Docker Compose
+# Usage: docker-compose -f docker-compose.prod.yml up -d
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?err}
+      POSTGRES_DB: ${POSTGRES_DB:-attendance_db}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    dns: [8.8.8.8, 8.8.4.4]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks: [backend]
+
+  redis:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    dns: [8.8.8.8, 8.8.4.4]
+    restart: unless-stopped
+    networks: [backend]
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    env_file: ./backend/.env
+    environment:
+      - ENVIRONMENT=production
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    dns: [8.8.8.8, 8.8.4.4]
+    restart: unless-stopped
+    command: >
+      sh -c "alembic upgrade head &&
+             gunicorn main:app -w 4 -k uvicorn.workers.UvicornWorker
+             --bind 0.0.0.0:8000 --timeout 120"
+    networks: [backend, frontend]
+
+  celery-worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    env_file: ./backend/.env
+    depends_on: [postgres, redis]
+    dns: [8.8.8.8, 8.8.4.4]
+    restart: unless-stopped
+    command: >
+      celery -A app.services.celery_tasks.celery_app worker
+      --loglevel=info --concurrency=2 --max-tasks-per-child=50
+    networks: [backend]
+
+  celery-beat:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    env_file: ./backend/.env
+    depends_on: [redis]
+    dns: [8.8.8.8, 8.8.4.4]
+    restart: unless-stopped
+    command: celery -A app.services.celery_tasks.celery_app beat --loglevel=info
+    networks: [backend]
+
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./frontend/dist:/usr/share/nginx/html:ro
+    depends_on: [api]
+    dns: [8.8.8.8, 8.8.4.4]
+    restart: unless-stopped
+    networks: [frontend]
+
+networks:
+  backend:
+  frontend:
+
+volumes:
+  postgres_data:
+  redis_data:

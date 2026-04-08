@@ -1,0 +1,144 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: attendance_postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: attendance_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    dns:
+      - 8.8.8.8
+      - 8.8.4.4
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: attendance_redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    dns:
+      - 8.8.8.8
+      - 8.8.4.4
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: attendance_api
+    environment:
+      SECRET_KEY: super-secret-key-change-in-production
+      DATABASE_URL: postgresql+asyncpg://postgres:password@postgres:5432/attendance_db
+      SYNC_DATABASE_URL: postgresql://postgres:password@postgres:5432/attendance_db
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/0
+      CLOUDINARY_CLOUD_NAME: dzcyv3kin
+      CLOUDINARY_API_KEY: "145417899765977"
+      CLOUDINARY_API_SECRET: VqHnEadYkJTYxIcPtQgrxuu8uFA
+      FACE_MODEL: VGG-Face
+      FACE_DETECTOR: opencv
+      FACE_DISTANCE_THRESHOLD: "0.4"
+      ALLOWED_ORIGINS: '["http://localhost:3000"]'
+      SMTP_HOST: smtp.gmail.com
+      SMTP_PORT: "587"
+      SMTP_USER: ""
+      SMTP_PASSWORD: ""
+      EMAIL_FROM: ""
+      EMAIL_FROM_NAME: Attendance System
+      ENVIRONMENT: development
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    dns:
+      - 8.8.8.8
+      - 8.8.4.4
+    restart: on-failure
+    command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+
+  celery-worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: attendance_celery_worker
+    environment:
+      SECRET_KEY: super-secret-key-change-in-production
+      DATABASE_URL: postgresql+asyncpg://postgres:password@postgres:5432/attendance_db
+      SYNC_DATABASE_URL: postgresql://postgres:password@postgres:5432/attendance_db
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/0
+      CLOUDINARY_CLOUD_NAME: dzcyv3kin
+      CLOUDINARY_API_KEY: "145417899765977"
+      CLOUDINARY_API_SECRET: VqHnEadYkJTYxIcPtQgrxuu8uFA
+      FACE_MODEL: VGG-Face
+      FACE_DETECTOR: opencv
+      FACE_DISTANCE_THRESHOLD: "0.4"
+      ENVIRONMENT: development
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    dns:
+      - 8.8.8.8
+      - 8.8.4.4
+    restart: on-failure
+    command: celery -A app.services.celery_tasks.celery_app worker --loglevel=info --concurrency=2
+
+  celery-beat:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: attendance_celery_beat
+    environment:
+      SECRET_KEY: super-secret-key-change-in-production
+      DATABASE_URL: postgresql+asyncpg://postgres:password@postgres:5432/attendance_db
+      SYNC_DATABASE_URL: postgresql://postgres:password@postgres:5432/attendance_db
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/0
+      ENVIRONMENT: development
+    depends_on:
+      - redis
+    dns:
+      - 8.8.8.8
+      - 8.8.4.4
+    restart: on-failure
+    command: celery -A app.services.celery_tasks.celery_app beat --loglevel=info
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: attendance_frontend
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
+    dns:
+      - 8.8.8.8
+      - 8.8.4.4
+    restart: on-failure
+
+volumes:
+  postgres_data:
+  redis_data:
